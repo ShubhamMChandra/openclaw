@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Blocks force-pushes to protected branches and catches accidental large pushes.
+
+set -euo pipefail
+
+PROTECTED_BRANCHES="main master"
+REMOTE="$1"
+REMOTE_URL="$2"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  branch="${remote_ref#refs/heads/}"
+
+  # Detect force push: remote has commits not in local history
+  if [ "$remote_sha" != "0000000000000000000000000000000000000000" ]; then
+    for protected in $PROTECTED_BRANCHES; do
+      if [ "$branch" = "$protected" ]; then
+        if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+          printf '\n  ✗ Force push to "%s" is blocked.\n' "$branch" >&2
+          printf '    Remote has commits not in your local history.\n' >&2
+          printf '    If intentional, use: git push --force-with-lease (and confirm with team).\n\n' >&2
+          exit 1
+        fi
+      fi
+    done
+  fi
+
+  # Warn on large pushes (> 50 commits ahead)
+  if [ "$remote_sha" != "0000000000000000000000000000000000000000" ]; then
+    count=$(git rev-list --count "$remote_sha..$local_sha" 2>/dev/null || echo 0)
+    if [ "$count" -gt 50 ]; then
+      printf '\n  ⚠ Pushing %d commits at once — are you sure?\n' "$count" >&2
+      printf '    Press Ctrl-C to abort, or wait 5s to continue.\n\n' >&2
+      sleep 5
+    fi
+  fi
+done
+
+exit 0

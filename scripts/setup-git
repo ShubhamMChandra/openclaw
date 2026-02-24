@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Install git hooks and local config for this repo.
+# Run once after cloning: scripts/setup-git
+
+set -euo pipefail
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+HOOKS_DIR="$REPO_ROOT/.git/hooks"
+SCRIPTS_DIR="$REPO_ROOT/scripts/git-hooks"
+
+# ── Hooks ────────────────────────────────────────────────────────────────────
+install_hook() {
+  local name="$1"
+  local src="$SCRIPTS_DIR/$name"
+  local dst="$HOOKS_DIR/$name"
+  if [ ! -f "$src" ]; then
+    printf '  skip: %s (source not found)\n' "$name"
+    return
+  fi
+  cp "$src" "$dst"
+  chmod +x "$dst"
+  printf '  installed: %s\n' "$name"
+}
+
+printf 'Installing git hooks...\n'
+install_hook commit-msg
+install_hook pre-push
+
+# ── Local git config ─────────────────────────────────────────────────────────
+printf 'Configuring local git settings...\n'
+git config pull.rebase        true    # rebase instead of merge on pull
+git config rebase.autosquash  true    # honour fixup!/squash! prefixes
+git config rebase.autostash   false   # multi-agent safety: never auto-stash
+git config merge.ff           only    # fast-forward only; no accidental merge commits
+git config fetch.prune        true    # auto-prune deleted remote branches
+git config diff.colorMoved    zebra   # highlight moved lines differently
+
+printf 'Done.\n'

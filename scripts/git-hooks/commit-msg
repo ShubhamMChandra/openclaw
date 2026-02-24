@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Enforces: "Component: description" conventional commit format.
+# Skips merge commits, revert commits, and fixup!/squash! prefixes.
+
+set -euo pipefail
+
+msg_file="$1"
+msg=$(cat "$msg_file")
+
+# Strip comments
+msg=$(printf '%s\n' "$msg" | sed '/^[[:space:]]*#/d')
+subject=$(printf '%s\n' "$msg" | head -1)
+
+# Allow merge, revert, fixup, squash commit messages unchanged
+if printf '%s\n' "$subject" | grep -qE '^(Merge|Revert|fixup!|squash!) '; then
+  exit 0
+fi
+
+# Must match: "Component: non-empty description"
+# Component may contain letters, digits, slashes, hyphens, spaces (e.g. "Agent runner", "src/gateway")
+if ! printf '%s\n' "$subject" | grep -qE '^[A-Za-z0-9/_[:space:]-]+: .+'; then
+  printf '\n  ✗ Bad commit message: "%s"\n' "$subject" >&2
+  printf '    Required format: "Component: description"\n' >&2
+  printf '    Examples:\n' >&2
+  printf '      Gateway: add /health endpoint\n' >&2
+  printf '      Docker: add healthcheck and resource limits\n' >&2
+  printf '      Compaction: count only completed auto-compactions\n\n' >&2
+  exit 1
+fi
+
+# Subject line length check (keep subject ≤ 100 chars)
+if [ "${#subject}" -gt 100 ]; then
+  printf '\n  ✗ Subject too long (%d chars, max 100): "%s"\n\n' "${#subject}" "$subject" >&2
+  exit 1
+fi
+
+# Warn (don't fail) if subject ends with a period
+if printf '%s\n' "$subject" | grep -q '\.$'; then
+  printf '  ⚠ Subject line ends with a period — consider removing it.\n' >&2
+fi
+
+exit 0
