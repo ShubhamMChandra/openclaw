@@ -29,17 +29,22 @@ if ! command -v openclaw &>/dev/null; then
   exit 1
 fi
 
-# Pull today's cost from session logs
+# Pull today's cost via gateway RPC.
+# JSON shape: { daily: [{date, totalCost, ...}], totals: {totalCost, ...} }
 TODAY=$(date -u +%Y-%m-%d)
-COST_JSON=$(openclaw usage --json --since "$TODAY" 2>/dev/null || echo '{}')
+COST_JSON=$(openclaw gateway usage-cost --days 1 --json 2>/dev/null || echo '{}')
 
-# Extract totalCost (falls back to 0 if field missing)
+# Sum all daily entries matching today (there should only be one for --days 1)
 SPENT=$(printf '%s' "$COST_JSON" | python3 -c "
 import sys, json
 d = json.load(sys.stdin)
-# Handle both flat {totalCost: N} and nested {totals: {totalCost: N}}
-v = d.get('totalCost') or d.get('totals', {}).get('totalCost') or 0
-print(f'{v:.4f}')
+today = '$(date -u +%Y-%m-%d)'
+entries = d.get('daily', [])
+total = sum(e.get('totalCost', 0) for e in entries if e.get('date', '') == today)
+# Fall back to totals if no daily entries matched
+if total == 0:
+    total = d.get('totals', {}).get('totalCost', 0)
+print(f'{total:.4f}')
 " 2>/dev/null || echo "0.0000")
 
 WARN_THRESHOLD=$(awk "BEGIN{printf \"%.4f\", $BUDGET_USD * $WARN_PCT / 100}")
