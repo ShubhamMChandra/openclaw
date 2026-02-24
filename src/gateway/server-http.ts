@@ -458,6 +458,14 @@ export function createGatewayHttpServer(opts: {
       return;
     }
 
+    // Health check endpoint — no auth required, used by Docker healthcheck.
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (req.method === "GET" && url.pathname === "/health") {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end("ok");
+      return;
+    }
+
     try {
       const configSnapshot = loadConfig();
       const trustedProxies = configSnapshot.gateway?.trustedProxies ?? [];
