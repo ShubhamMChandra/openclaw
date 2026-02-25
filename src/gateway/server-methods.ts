@@ -1,3 +1,5 @@
+import { isConfigLocked } from "../config/commands.js";
+import { loadConfig } from "../config/config.js";
 import { formatControlPlaneActor, resolveControlPlaneActor } from "./control-plane-audit.js";
 import { consumeControlPlaneWriteBudget } from "./control-plane-rate-limit.js";
 import { ADMIN_SCOPE, authorizeOperatorScopesForMethod } from "./method-scopes.js";
@@ -34,6 +36,7 @@ import { webHandlers } from "./server-methods/web.js";
 import { wizardHandlers } from "./server-methods/wizard.js";
 
 const CONTROL_PLANE_WRITE_METHODS = new Set(["config.apply", "config.patch", "update.run"]);
+const CONFIG_WRITE_METHODS = new Set(["config.apply", "config.patch", "config.set"]);
 function authorizeGatewayMethod(method: string, client: GatewayRequestOptions["client"]) {
   if (!client?.connect) {
     return null;
@@ -102,6 +105,24 @@ export async function handleGatewayRequest(
   if (authError) {
     respond(false, undefined, authError);
     return;
+  }
+  if (CONFIG_WRITE_METHODS.has(req.method)) {
+    const cfg = loadConfig();
+    if (isConfigLocked(cfg)) {
+      const actor = resolveControlPlaneActor(client);
+      context.logGateway.warn(
+        `config write blocked (configLock=true) method=${req.method} ${formatControlPlaneActor(actor)}`,
+      );
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          "config writes locked (commands.configLock=true); edit the file directly to unlock",
+        ),
+      );
+      return;
+    }
   }
   if (CONTROL_PLANE_WRITE_METHODS.has(req.method)) {
     const budget = consumeControlPlaneWriteBudget({ client });

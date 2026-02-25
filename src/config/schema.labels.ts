@@ -417,6 +417,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "commands.ownerDisplay": "Owner ID Display",
   "commands.ownerDisplaySecret": "Owner ID Hash Secret",
   "commands.allowFrom": "Command Elevated Access Rules",
+  "commands.configLock": "Lock Config Writes",
   ui: "UI",
   "ui.seamColor": "Accent Color",
   "ui.assistant": "Assistant Appearance",

@@ -69,6 +69,38 @@ function buildMemorySection(params: {
   return lines;
 }
 
+function buildDelegationSection(params: {
+  isMinimal: boolean;
+  availableTools: Set<string>;
+  contextFiles?: EmbeddedContextFile[];
+}) {
+  if (params.isMinimal) {
+    return [];
+  }
+  if (!params.availableTools.has("sessions_spawn")) {
+    return [];
+  }
+  const hasAgentsMd = (params.contextFiles ?? []).some((file) => {
+    const baseName = (file.path?.trim().replace(/\\/g, "/").split("/").pop() ?? "").toLowerCase();
+    return baseName === "agents.md";
+  });
+  const lines = [
+    "## Delegation",
+    "You can delegate work to specialist sub-agents via `sessions_spawn(agentId, task)`.",
+  ];
+  if (hasAgentsMd) {
+    lines.push(
+      "AGENTS.md (in Project Context below) defines delegation rules: follow them when choosing which agentId to target.",
+    );
+  } else {
+    lines.push(
+      "Run `agents_list` to discover available specialists and their descriptions before delegating.",
+    );
+  }
+  lines.push("");
+  return lines;
+}
+
 function buildUserIdentitySection(ownerLine: string | undefined, isMinimal: boolean) {
   if (!ownerLine || isMinimal) {
     return [];
@@ -257,11 +289,12 @@ export function buildAgentSystemPrompt(params: {
     cron: "Manage cron jobs and wake events (use for reminders; when scheduling a reminder, write the systemEvent text as something that will read like a reminder when it fires, and mention that it is a reminder depending on the time gap between setting and firing; include recent context in reminder text if appropriate)",
     message: "Send messages and channel actions",
     gateway: "Restart, apply config, or run updates on the running OpenClaw process",
-    agents_list: "List agent ids allowed for sessions_spawn",
+    agents_list: "List available sub-agents with descriptions (run before delegating)",
     sessions_list: "List other sessions (incl. sub-agents) with filters/last",
     sessions_history: "Fetch history for another session/sub-agent",
     sessions_send: "Send a message to another session/sub-agent",
-    sessions_spawn: "Spawn a sub-agent session",
+    sessions_spawn:
+      "Spawn a sub-agent session (use agentId to target a specialist; see Delegation section)",
     subagents: "List, steer, or kill sub-agent runs for this requester session",
     session_status:
       "Show a /status-equivalent status card (usage + time + Reasoning/Verbose/Elevated); use for model-use questions (📊 session_status); optional per-session model override",
@@ -403,6 +436,11 @@ export function buildAgentSystemPrompt(params: {
     availableTools,
     citationsMode: params.memoryCitationsMode,
   });
+  const delegationSection = buildDelegationSection({
+    isMinimal,
+    availableTools,
+    contextFiles: params.contextFiles,
+  });
   const docsSection = buildDocsSection({
     docsPath: params.docsPath,
     isMinimal,
@@ -464,6 +502,7 @@ export function buildAgentSystemPrompt(params: {
     "",
     ...skillsSection,
     ...memorySection,
+    ...delegationSection,
     // Skip self-update for subagent/none modes
     hasGateway && !isMinimal ? "## OpenClaw Self-Update" : "",
     hasGateway && !isMinimal

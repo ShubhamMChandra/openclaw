@@ -166,6 +166,8 @@ export type CommandsConfig = {
    * Example: { "*": ["user1"], discord: ["user:123"] }
    */
   allowFrom?: CommandAllowFrom;
+  /** Lock config writes via gateway API (default: false). Manual file edits still work. */
+  configLock?: boolean;
 };
 
 export type ProviderCommandsConfig = {

@@ -1,0 +1,17 @@
+{
+  "name": "@openclaw/mission-control",
+  "version": "2026.2.25",
+  "description": "OpenClaw Mission Control plugin — native tools for MC Agent API and gateway RPC",
+  "type": "module",
+  "dependencies": {
+    "@sinclair/typebox": "0.34.48"
+  },
+  "devDependencies": {
+    "openclaw": "workspace:*"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

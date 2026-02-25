@@ -54,6 +54,22 @@ describe("gateway config methods", () => {
     expect(res.ok).toBe(false);
     expect(res.error?.message ?? "").toContain("raw must be an object");
   });
+
+  it("rejects config.patch when configLock is true", async () => {
+    const configPath = process.env.OPENCLAW_CONFIG_PATH!;
+    const original = await fs.readFile(configPath, "utf-8").catch(() => "");
+    await fs.writeFile(configPath, JSON.stringify({ commands: { configLock: true } }));
+    try {
+      const res = await rpcReq<{ ok?: boolean }>(requireWs(), "config.patch", {
+        raw: '{ "ui": { "seamColor": "#000" } }',
+      });
+      expect(res.ok).toBe(false);
+      expect(res.error?.message ?? "").toContain("configLock");
+    } finally {
+      // Restore original config so subsequent tests are unaffected.
+      await fs.writeFile(configPath, original || "{}");
+    }
+  });
 });
 
 describe("gateway server sessions", () => {

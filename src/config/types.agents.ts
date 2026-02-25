@@ -9,6 +9,7 @@ export type AgentConfig = {
   id: string;
   default?: boolean;
   name?: string;
+  description?: string;
   workspace?: string;
   agentDir?: string;
   model?: AgentModelConfig;

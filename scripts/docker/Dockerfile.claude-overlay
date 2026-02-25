@@ -1,0 +1,13 @@
+FROM openclaw:local
+
+USER root
+ARG CLAUDE_CODE_VERSION="2.1.51"
+RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && claude --version \
+ && install -d -m 0755 -o node -g node /home/node/.local/bin
+
+COPY --chown=node:node scripts/claude-build-helper.sh /home/node/.local/bin/claude-build-helper
+RUN chmod 0755 /home/node/.local/bin/claude-build-helper
+
+ENV PATH="/home/node/.local/bin:${PATH}"
+USER node

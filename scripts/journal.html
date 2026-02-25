@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0f">
+<title>Journal</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Journal%22%2C%22short_name%22%3A%22Journal%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230a0a0f%22%2C%22theme_color%22%3A%22%230a0a0f%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%2520viewBox%3D'0%25200%2520128%2520128'%253E%253Crect%2520fill%3D'%25230a0a0f'%2520width%3D'128'%2520height%3D'128'%2520rx%3D'28'%2F%253E%253Ctext%2520x%3D'64'%2520y%3D'90'%2520font-size%3D'72'%2520text-anchor%3D'middle'%253E%25F0%259F%2593%2594%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0a0a0f;--s1:#14141f;--s2:#1e1e2e;--tx:#e0e0e8;--t2:#888;--ac:#6c5ce7;--rd:#e74c3c;--bd:#2a2a3a;--r:12px}
+body{font:16px/1.5 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+.bar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--s1);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:10}
+.bar input{flex:1;background:var(--s2);border:1px solid var(--bd);color:var(--tx);padding:10px 14px;border-radius:var(--r);font-size:15px;outline:none}
+.bar input:focus{border-color:var(--ac)}
+.icon-btn{background:none;border:none;color:var(--t2);font-size:20px;padding:8px;cursor:pointer;border-radius:8px;min-width:40px;min-height:40px;display:flex;align-items:center;justify-content:center}
+.icon-btn:active{background:var(--s2)}
+.tabs{display:flex;background:var(--s1);border-bottom:1px solid var(--bd)}
+.tab{flex:1;padding:12px;text-align:center;font-size:14px;color:var(--t2);border:none;background:none;cursor:pointer}
+.tab.active{color:var(--ac);box-shadow:inset 0 -2px 0 var(--ac)}
+.compose{padding:16px;display:flex;flex-direction:column;gap:12px}
+.compose textarea{width:100%;min-height:120px;background:var(--s2);border:1px solid var(--bd);color:var(--tx);padding:14px;border-radius:var(--r);font:inherit;resize:vertical;outline:none}
+.compose textarea:focus{border-color:var(--ac)}
+.moods{display:flex;gap:4px}
+.moods button{font-size:24px;padding:8px 10px;background:none;border:2px solid transparent;border-radius:var(--r);cursor:pointer;opacity:.5;transition:.15s}
+.moods button.sel{opacity:1;border-color:var(--ac);background:var(--s2)}
+.compose input[type=text]{background:var(--s2);border:1px solid var(--bd);color:var(--tx);padding:10px 14px;border-radius:var(--r);font-size:15px;outline:none}
+.save-btn{background:var(--ac);color:#fff;border:none;padding:14px;border-radius:var(--r);font-size:16px;font-weight:600;cursor:pointer}
+.save-btn:active{opacity:.8}
+.date-hdr{padding:12px 16px 4px;font-size:13px;color:var(--t2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.entry{padding:14px 16px;border-bottom:1px solid var(--bd);cursor:pointer;transition:background .15s;position:relative;overflow:hidden}
+.entry:active{background:var(--s2)}
+.entry .preview{color:var(--tx);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry .meta{font-size:12px;color:var(--t2);margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.entry .tag{background:var(--s2);padding:2px 6px;border-radius:4px;font-size:11px}
+.entry.expanded .preview{white-space:pre-wrap;overflow:visible}
+.entry .del-zone{position:absolute;right:0;top:0;bottom:0;width:80px;background:var(--rd);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:600;transform:translateX(100%);transition:transform .2s}
+.entry.swiping .del-zone{transform:translateX(0)}
+.stats{padding:20px 16px;display:flex;flex-direction:column;gap:16px}
+.stat-row{display:flex;gap:12px}
+.stat-card{flex:1;background:var(--s2);border-radius:var(--r);padding:16px;text-align:center}
+.stat-card .num{font-size:28px;font-weight:700;color:var(--ac)}
+.stat-card .lbl{font-size:12px;color:var(--t2);margin-top:2px}
+.spark{height:48px;display:flex;align-items:flex-end;gap:2px;padding:12px 0}
+.spark-bar{flex:1;background:var(--ac);border-radius:2px 2px 0 0;min-height:2px;opacity:.7}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--s1);border-radius:16px 16px 0 0;padding:24px;width:100%;max-width:500px}
+.modal h3{margin-bottom:16px;font-size:17px}
+.modal input{width:100%;background:var(--s2);border:1px solid var(--bd);color:var(--tx);padding:12px;border-radius:var(--r);font-size:15px;outline:none;margin-bottom:12px}
+.modal .row{display:flex;gap:8px}
+.modal .row button{flex:1;padding:12px;border-radius:var(--r);border:none;font-size:15px;font-weight:600;cursor:pointer}
+.modal .cancel{background:var(--s2);color:var(--tx)}
+.modal .confirm{background:var(--ac);color:#fff}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="bar">
+  <input type="search" id="search" placeholder="Search entries..." autocomplete="off">
+  <button class="icon-btn" onclick="doSync()" title="Sync">&#x21BB;</button>
+  <button class="icon-btn" onclick="doExport()" title="Export">&#x2913;</button>
+  <button class="icon-btn" onclick="showSettings()" title="Settings">&#x2699;</button>
+</div>
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('write',this)">Write</button>
+  <button class="tab" onclick="switchTab('entries',this)">Entries</button>
+  <button class="tab" onclick="switchTab('stats',this)">Stats</button>
+</div>
+<div id="write" class="compose">
+  <textarea id="txt" placeholder="What's on your mind?"></textarea>
+  <div class="moods" id="moods"></div>
+  <input type="text" id="tags" placeholder="Tags (comma-separated)">
+  <button class="save-btn" onclick="saveEntry()">Save Entry</button>
+</div>
+<div id="entries" class="hidden"></div>
+<div id="stats" class="hidden"></div>
+<div id="modal-root"></div>
+<script>
+const MOODS=['😞','😐','🙂','😊','🤩'],LS='journal_entries',db={
+  get(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch{return[]}},
+  set(e){localStorage.setItem(LS,JSON.stringify(e))},
+  add(e){const a=this.get();a.unshift(e);this.set(a)},
+  rm(id){this.set(this.get().filter(e=>e.id!==id))}
+};
+let selMood=null,touchX=0,swipedEl=null;
+const $=s=>document.getElementById(s),moodDiv=$('moods');
+MOODS.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m;b.onclick=()=>{
+  moodDiv.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));
+  if(selMood===i){selMood=null}else{selMood=i;b.classList.add('sel')}
+};moodDiv.appendChild(b)});
+
+function saveEntry(){
+  const text=$('txt').value.trim();if(!text)return;
+  const tags=$('tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  const entry={id:crypto.randomUUID(),timestamp:new Date().toISOString(),text,mood:selMood,tags,wordCount:text.split(/\s+/).length};
+  db.add(entry);$('txt').value='';$('tags').value='';selMood=null;
+  moodDiv.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));
+  switchTab('entries',document.querySelectorAll('.tab')[1]);
+}
+
+function renderEntries(filter=''){
+  const el=$('entries');el.innerHTML='';const all=db.get();
+  const f=filter.toLowerCase();
+  const filtered=f?all.filter(e=>e.text.toLowerCase().includes(f)||e.tags.some(t=>t.toLowerCase().includes(f))):all;
+  let lastDate='';
+  filtered.forEach(e=>{
+    const d=new Date(e.timestamp).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+    if(d!==lastDate){lastDate=d;const h=document.createElement('div');h.className='date-hdr';h.textContent=d;el.appendChild(h)}
+    const div=document.createElement('div');div.className='entry';div.dataset.id=e.id;
+    const time=new Date(e.timestamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    const preview=e.text.length>80?e.text.slice(0,80)+'…':e.text;
+    div.innerHTML=`<div class="preview">${esc(preview)}</div><div class="meta"><span>${time}</span>${e.mood!=null?'<span>'+MOODS[e.mood]+'</span>':''}${e.tags.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')}<span>${e.wordCount}w</span></div>`;
+    div.addEventListener('click',()=>{
+      if(div.classList.contains('expanded')){div.querySelector('.preview').textContent=preview;div.classList.remove('expanded')}
+      else{div.querySelector('.preview').textContent=e.text;div.classList.add('expanded')}
+    });
+    div.addEventListener('touchstart',ev=>{touchX=ev.touches[0].clientX;if(swipedEl&&swipedEl!==div)swipedEl.classList.remove('swiping')},{passive:true});
+    div.addEventListener('touchmove',ev=>{if(ev.touches[0].clientX-touchX<-60){div.classList.add('swiping');swipedEl=div}else div.classList.remove('swiping')},{passive:true});
+    const dz=document.createElement('div');dz.className='del-zone';dz.textContent='Delete';
+    dz.addEventListener('click',ev=>{ev.stopPropagation();confirmDelete(e.id)});
+    div.appendChild(dz);
+    let lpTimer;
+    div.addEventListener('touchstart',()=>{lpTimer=setTimeout(()=>confirmDelete(e.id),600)},{passive:true});
+    div.addEventListener('touchend',()=>clearTimeout(lpTimer),{passive:true});
+    div.addEventListener('touchmove',()=>clearTimeout(lpTimer),{passive:true});
+    el.appendChild(div);
+  });
+  if(!filtered.length)el.innerHTML='<div style="padding:40px;text-align:center;color:var(--t2)">No entries yet</div>';
+}
+
+function confirmDelete(id){
+  const root=$('modal-root');
+  root.innerHTML=`<div class="modal-bg" onclick="this.remove()"><div class="modal" onclick="event.stopPropagation()"><h3>Delete this entry?</h3><div class="row"><button class="cancel" onclick="this.closest('.modal-bg').remove()">Cancel</button><button class="confirm" id="del-confirm">Delete</button></div></div></div>`;
+  $('del-confirm').onclick=()=>{db.rm(id);root.innerHTML='';renderEntries($('search').value)};
+}
+
+function renderStats(){
+  const el=$('stats'),all=db.get();
+  const totalWords=all.reduce((s,e)=>s+e.wordCount,0);
+  const daySet=new Set(all.map(e=>new Date(e.timestamp).toDateString()));
+  let streak=0,d=new Date();
+  while(daySet.has(d.toDateString())){streak++;d.setDate(d.getDate()-1)}
+  const weeks=Array(8).fill(0);
+  all.forEach(e=>{const ago=Math.floor((Date.now()-new Date(e.timestamp))/(7*864e5));if(ago<8)weeks[7-ago]++});
+  const mx=Math.max(...weeks,1);
+  el.innerHTML=`<div class="stat-row"><div class="stat-card"><div class="num">${streak}</div><div class="lbl">Day Streak</div></div><div class="stat-card"><div class="num">${all.length}</div><div class="lbl">Entries</div></div><div class="stat-card"><div class="num">${totalWords}</div><div class="lbl">Words</div></div></div><div style="background:var(--s2);border-radius:var(--r);padding:16px"><div style="font-size:13px;color:var(--t2);margin-bottom:4px">Entries per week</div><div class="spark">${weeks.map(w=>`<div class="spark-bar" style="height:${Math.max(4,w/mx*100)}%"></div>`).join('')}</div></div>`;
+}
+
+function switchTab(name,btn){
+  ['write','entries','stats'].forEach(t=>$(t).classList.toggle('hidden',t!==name));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  if(name==='entries')renderEntries($('search').value);
+  if(name==='stats')renderStats();
+}
+
+$('search').addEventListener('input',e=>{
+  if(!$('entries').classList.contains('hidden'))renderEntries(e.target.value);
+});
+
+function toNDJSON(){return db.get().map(e=>JSON.stringify(e)).join('\n')}
+
+function doExport(){
+  const blob=new Blob([toNDJSON()],{type:'application/x-ndjson'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`journal-${new Date().toISOString().slice(0,10)}.ndjson`;a.click();
+}
+
+function doSync(){
+  const url=localStorage.getItem('journal_sync_url');
+  if(!url){showSettings();return}
+  fetch(url,{method:'POST',headers:{'Content-Type':'application/x-ndjson'},body:toNDJSON()})
+    .then(r=>{if(!r.ok)throw new Error(r.status);alert('Synced!')})
+    .catch(e=>alert('Sync failed: '+e.message));
+}
+
+function showSettings(){
+  const root=$('modal-root'),cur=localStorage.getItem('journal_sync_url')||'';
+  root.innerHTML=`<div class="modal-bg" onclick="this.remove()"><div class="modal" onclick="event.stopPropagation()"><h3>Settings</h3><input id="sync-url" placeholder="Sync endpoint URL" value="${esc(cur)}"><div class="row"><button class="cancel" onclick="this.closest('.modal-bg').remove()">Cancel</button><button class="confirm" id="save-settings">Save</button></div></div></div>`;
+  $('save-settings').onclick=()=>{localStorage.setItem('journal_sync_url',$('sync-url').value.trim());root.innerHTML=''};
+}
+
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+if('serviceWorker'in navigator){const sw=new Blob([`self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{e.respondWith(caches.open('journal-v1').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(res=>{if(res.ok)c.put(e.request,res.clone());return res}).catch(()=>new Response('Offline',{status:503})))))});`],{type:'application/javascript'});navigator.serviceWorker.register(URL.createObjectURL(sw))}
+</script>
+</body>
+</html>

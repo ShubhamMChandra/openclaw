@@ -88,3 +88,7 @@ export function isCommandFlagEnabled(
 export function isRestartEnabled(config?: { commands?: unknown }): boolean {
   return getOwnCommandFlagValue(config, "restart") !== false;
 }
+
+export function isConfigLocked(config?: { commands?: unknown }): boolean {
+  return getOwnCommandFlagValue(config, "configLock") === true;
+}

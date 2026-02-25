@@ -11,9 +11,24 @@ services:
       CLAUDE_WEB_COOKIE: ${CLAUDE_WEB_COOKIE}
       SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
       SLACK_APP_TOKEN: ${SLACK_APP_TOKEN}
+      GOG_KEYRING_PASSWORD: ${GOG_KEYRING_PASSWORD:-openclaw}
+      GOG_ACCOUNT: shubham.m.chandra@gmail.com
+      EIGHTSLEEP_EMAIL: ${EIGHTSLEEP_EMAIL}
+      EIGHTSLEEP_PASSWORD: ${EIGHTSLEEP_PASSWORD}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-ollama-local}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      MC_API_URL: ${MC_API_URL:-http://backend:8000}
+      MC_AGENT_TOKEN: ${MC_AGENT_TOKEN}
     volumes:
       - ${OPENCLAW_CONFIG_DIR}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR}:/home/node/.openclaw/workspace
+      - ${OPENCLAW_CONFIG_DIR}/gogcli-config:/home/node/.config/gogcli
+      - /Users/shubhamc/openclaw/scripts/claude-build-helper.sh:/home/node/.local/bin/claude-build-helper:ro
+      - /Users/shubhamc/.openclaw/claude-home/.claude:/home/node/.claude
+      - /Users/shubhamc/.openclaw/claude-home/.claude.json:/home/node/.claude.json
+      - /Users/shubhamc/openclaw/extensions/mission-control:/app/extensions/mission-control:ro
     ports:
       - "127.0.0.1:${OPENCLAW_GATEWAY_PORT:-18789}:18789"
       - "127.0.0.1:${OPENCLAW_BRIDGE_PORT:-18790}:18790"
@@ -26,7 +41,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2g
+          memory: 3g
           cpus: "2.0"
     init: true
     restart: unless-stopped
@@ -55,6 +70,9 @@ services:
     volumes:
       - ${OPENCLAW_CONFIG_DIR}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR}:/home/node/.openclaw/workspace
+      - /Users/shubhamc/openclaw/scripts/claude-build-helper.sh:/home/node/.local/bin/claude-build-helper:ro
+      - /Users/shubhamc/.openclaw/claude-home/.claude:/home/node/.claude
+      - /Users/shubhamc/.openclaw/claude-home/.claude.json:/home/node/.claude.json
     stdin_open: true
     tty: true
     init: true

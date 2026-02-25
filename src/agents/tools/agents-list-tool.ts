@@ -15,6 +15,7 @@ const AgentsListToolSchema = Type.Object({});
 type AgentListEntry = {
   id: string;
   name?: string;
+  description?: string;
   configured: boolean;
 };
 
@@ -56,12 +57,16 @@ export function createAgentsListTool(opts?: {
       const configuredAgents = Array.isArray(cfg.agents?.list) ? cfg.agents?.list : [];
       const configuredIds = configuredAgents.map((entry) => normalizeAgentId(entry.id));
       const configuredNameMap = new Map<string, string>();
+      const configuredDescriptionMap = new Map<string, string>();
       for (const entry of configuredAgents) {
         const name = entry?.name?.trim() ?? "";
-        if (!name) {
-          continue;
+        if (name) {
+          configuredNameMap.set(normalizeAgentId(entry.id), name);
         }
-        configuredNameMap.set(normalizeAgentId(entry.id), name);
+        const description = entry?.description?.trim() ?? "";
+        if (description) {
+          configuredDescriptionMap.set(normalizeAgentId(entry.id), description);
+        }
       }
 
       const allowed = new Set<string>();
@@ -84,6 +89,7 @@ export function createAgentsListTool(opts?: {
       const agents: AgentListEntry[] = ordered.map((id) => ({
         id,
         name: configuredNameMap.get(id),
+        description: configuredDescriptionMap.get(id),
         configured: configuredIds.includes(id),
       }));
 
