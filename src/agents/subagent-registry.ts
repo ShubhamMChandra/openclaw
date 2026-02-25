@@ -48,6 +48,7 @@ var restoreAttempted = false;
 const SUBAGENT_ANNOUNCE_TIMEOUT_MS = 120_000;
 const MIN_ANNOUNCE_RETRY_DELAY_MS = 1_000;
 const MAX_ANNOUNCE_RETRY_DELAY_MS = 8_000;
+const PROVISIONAL_LIFECYCLE_GRACE_MS = 30_000;
 /**
  * Maximum number of announce delivery attempts before giving up.
  * Prevents infinite retry loops when `runSubagentAnnounceFlow` repeatedly
@@ -84,9 +85,93 @@ function persistSubagentRuns() {
 
 const resumedRuns = new Set<string>();
 const endedHookInFlightRunIds = new Set<string>();
+type ProvisionalLifecycleOutcome = {
+  endedAt: number;
+  outcome: SubagentRunOutcome;
+  reason: SubagentLifecycleEndedReason;
+  accountId?: string;
+};
+const provisionalLifecycleOutcomes = new Map<string, ProvisionalLifecycleOutcome>();
+const provisionalLifecycleTimers = new Map<string, NodeJS.Timeout>();
 
 function suppressAnnounceForSteerRestart(entry?: SubagentRunRecord) {
   return entry?.suppressAnnounceReason === "steer-restart";
+}
+
+function clearProvisionalLifecycleOutcome(runId: string) {
+  const key = runId.trim();
+  if (!key) {
+    return;
+  }
+  provisionalLifecycleOutcomes.delete(key);
+  const timer = provisionalLifecycleTimers.get(key);
+  if (timer) {
+    clearTimeout(timer);
+    provisionalLifecycleTimers.delete(key);
+  }
+}
+
+async function applyProvisionalLifecycleOutcome(runId: string) {
+  const key = runId.trim();
+  if (!key) {
+    return false;
+  }
+  const provisional = provisionalLifecycleOutcomes.get(key);
+  if (!provisional) {
+    return false;
+  }
+  const entry = subagentRuns.get(key);
+  if (!entry) {
+    clearProvisionalLifecycleOutcome(key);
+    return false;
+  }
+  if (entry.cleanupCompletedAt || entry.cleanupHandled) {
+    clearProvisionalLifecycleOutcome(key);
+    return false;
+  }
+  if (typeof entry.endedAt === "number" && entry.endedReason && entry.outcome) {
+    clearProvisionalLifecycleOutcome(key);
+    return false;
+  }
+  await completeSubagentRun({
+    runId: key,
+    endedAt: provisional.endedAt,
+    outcome: provisional.outcome,
+    reason: provisional.reason,
+    sendFarewell: true,
+    accountId: provisional.accountId ?? entry.requesterOrigin?.accountId,
+    triggerCleanup: true,
+  });
+  clearProvisionalLifecycleOutcome(key);
+  return true;
+}
+
+function rememberProvisionalLifecycleOutcome(params: {
+  runId: string;
+  endedAt: number;
+  outcome: SubagentRunOutcome;
+  reason: SubagentLifecycleEndedReason;
+  accountId?: string;
+}) {
+  const key = params.runId.trim();
+  if (!key) {
+    return;
+  }
+  provisionalLifecycleOutcomes.set(key, {
+    endedAt: params.endedAt,
+    outcome: params.outcome,
+    reason: params.reason,
+    accountId: params.accountId,
+  });
+  if (provisionalLifecycleTimers.has(key)) {
+    return;
+  }
+  const timer = setTimeout(() => {
+    provisionalLifecycleTimers.delete(key);
+    void applyProvisionalLifecycleOutcome(key);
+  }, PROVISIONAL_LIFECYCLE_GRACE_MS);
+  timer.unref?.();
+  provisionalLifecycleTimers.set(key, timer);
 }
 
 function shouldKeepThreadBindingAfterRun(params: {
@@ -136,6 +221,7 @@ async function completeSubagentRun(params: {
   accountId?: string;
   triggerCleanup: boolean;
 }) {
+  clearProvisionalLifecycleOutcome(params.runId);
   const entry = subagentRuns.get(params.runId);
   if (!entry) {
     return;
@@ -384,6 +470,7 @@ function ensureListener() {
       }
       const phase = evt.data?.phase;
       if (phase === "start") {
+        clearProvisionalLifecycleOutcome(evt.runId);
         const startedAt = typeof evt.data?.startedAt === "number" ? evt.data.startedAt : undefined;
         if (startedAt) {
           entry.startedAt = startedAt;
@@ -402,14 +489,12 @@ function ensureListener() {
           : evt.data?.aborted
             ? { status: "timeout" }
             : { status: "ok" };
-      await completeSubagentRun({
+      rememberProvisionalLifecycleOutcome({
         runId: evt.runId,
         endedAt,
         outcome,
         reason: phase === "error" ? SUBAGENT_ENDED_REASON_ERROR : SUBAGENT_ENDED_REASON_COMPLETE,
-        sendFarewell: true,
         accountId: entry.requesterOrigin?.accountId,
-        triggerCleanup: true,
       });
     })();
   });
@@ -514,6 +599,7 @@ function completeCleanupBookkeeping(params: {
   completedAt: number;
 }) {
   if (params.cleanup === "delete") {
+    clearProvisionalLifecycleOutcome(params.runId);
     subagentRuns.delete(params.runId);
     persistSubagentRuns();
     retryDeferredCompletedAnnounces(params.runId);
@@ -626,6 +712,8 @@ export function replaceSubagentRunAfterSteer(params: {
     return false;
   }
 
+  clearProvisionalLifecycleOutcome(previousRunId);
+  clearProvisionalLifecycleOutcome(nextRunId);
   if (previousRunId !== nextRunId) {
     subagentRuns.delete(previousRunId);
     resumedRuns.delete(previousRunId);
@@ -736,10 +824,16 @@ async function waitForSubagentCompletion(runId: string, waitTimeoutMs: number) {
       timeoutMs: timeoutMs + 10_000,
     });
     if (wait?.status !== "ok" && wait?.status !== "error" && wait?.status !== "timeout") {
+      await applyProvisionalLifecycleOutcome(runId);
       return;
     }
     const entry = subagentRuns.get(runId);
     if (!entry) {
+      clearProvisionalLifecycleOutcome(runId);
+      return;
+    }
+    if (entry.cleanupCompletedAt) {
+      clearProvisionalLifecycleOutcome(runId);
       return;
     }
     let mutated = false;
@@ -780,7 +874,7 @@ async function waitForSubagentCompletion(runId: string, waitTimeoutMs: number) {
       triggerCleanup: true,
     });
   } catch {
-    // ignore
+    await applyProvisionalLifecycleOutcome(runId);
   }
 }
 
@@ -788,6 +882,11 @@ export function resetSubagentRegistryForTests(opts?: { persist?: boolean }) {
   subagentRuns.clear();
   resumedRuns.clear();
   endedHookInFlightRunIds.clear();
+  provisionalLifecycleOutcomes.clear();
+  for (const timer of provisionalLifecycleTimers.values()) {
+    clearTimeout(timer);
+  }
+  provisionalLifecycleTimers.clear();
   resetAnnounceQueuesForTests();
   stopSweeper();
   restoreAttempted = false;
@@ -806,6 +905,7 @@ export function addSubagentRunForTests(entry: SubagentRunRecord) {
 }
 
 export function releaseSubagentRun(runId: string) {
+  clearProvisionalLifecycleOutcome(runId);
   const didDelete = subagentRuns.delete(runId);
   if (didDelete) {
     persistSubagentRuns();
@@ -873,6 +973,7 @@ export function markSubagentRunTerminated(params: {
   let updated = 0;
   const entriesByChildSessionKey = new Map<string, SubagentRunRecord>();
   for (const runId of runIds) {
+    clearProvisionalLifecycleOutcome(runId);
     const entry = subagentRuns.get(runId);
     if (!entry) {
       continue;

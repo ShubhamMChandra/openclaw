@@ -5,6 +5,7 @@ import {
   parseModelRef,
   resolveModelRefFromString,
   resolveConfiguredModelRef,
+  resolveSubagentConfiguredModelSelection,
   buildModelAliasIndex,
   normalizeProviderId,
   modelKey,
@@ -221,6 +222,36 @@ describe("model-selection", () => {
         defaultModel: "gpt-4",
       });
       expect(result).toEqual({ provider: "openai", model: "gpt-4" });
+    });
+  });
+
+  describe("resolveSubagentConfiguredModelSelection", () => {
+    it("prefers per-agent primary model over defaults subagent model", () => {
+      const cfg: Partial<OpenClawConfig> = {
+        agents: {
+          defaults: {
+            subagents: {
+              model: "ollama/qwen3:14b",
+            },
+          },
+          list: [
+            {
+              id: "mckinsey",
+              model: {
+                primary: "anthropic/claude-sonnet-4-6",
+                fallbacks: ["openrouter/moonshotai/kimi-k2.5"],
+              },
+            },
+          ],
+        },
+      };
+
+      const selected = resolveSubagentConfiguredModelSelection({
+        cfg: cfg as OpenClawConfig,
+        agentId: "mckinsey",
+      });
+
+      expect(selected).toBe("anthropic/claude-sonnet-4-6");
     });
   });
 });

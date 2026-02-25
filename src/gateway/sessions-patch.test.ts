@@ -28,10 +28,15 @@ async function applySubagentModelPatch(cfg: OpenClawConfig) {
 }
 
 function makeKimiSubagentCfg(params: {
-  agentPrimaryModel: string;
+  agentPrimaryModel?: string;
   agentSubagentModel?: string;
   defaultsSubagentModel?: string;
 }): OpenClawConfig {
+  const kimiAgent = {
+    id: "kimi",
+    ...(params.agentPrimaryModel ? { model: { primary: params.agentPrimaryModel } } : {}),
+    ...(params.agentSubagentModel ? { subagents: { model: params.agentSubagentModel } } : {}),
+  };
   return {
     agents: {
       defaults: {
@@ -43,13 +48,7 @@ function makeKimiSubagentCfg(params: {
           "anthropic/claude-sonnet-4-6": { alias: "default" },
         },
       },
-      list: [
-        {
-          id: "kimi",
-          model: { primary: params.agentPrimaryModel },
-          subagents: params.agentSubagentModel ? { model: params.agentSubagentModel } : undefined,
-        },
-      ],
+      list: [kimiAgent],
     },
   } as OpenClawConfig;
 }
@@ -336,9 +335,8 @@ describe("gateway sessions patch", () => {
     expect(entry.modelOverride).toBe("hf:moonshotai/Kimi-K2.5");
   });
 
-  test("allows global defaults.subagents.model for subagent session even when missing from global allowlist", async () => {
+  test("allows global defaults.subagents.model for subagent session when higher-precedence agent hints are unset", async () => {
     const cfg = makeKimiSubagentCfg({
-      agentPrimaryModel: "anthropic/claude-sonnet-4-6",
       defaultsSubagentModel: SUBAGENT_MODEL,
     });
 

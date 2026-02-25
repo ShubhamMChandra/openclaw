@@ -65,7 +65,8 @@ describe("subagent registry steer restarts", () => {
   });
 
   const flushAnnounce = async () => {
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await Promise.resolve();
+    await Promise.resolve();
   };
 
   const withPendingAgentWait = async <T>(run: () => Promise<T>): Promise<T> => {
@@ -178,9 +179,10 @@ describe("subagent registry steer restarts", () => {
       data: { phase: "end" },
     });
 
-    await flushAnnounce();
-    expect(announceSpy).toHaveBeenCalledTimes(1);
-    expect(runSubagentEndedHookMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(announceSpy).toHaveBeenCalledTimes(1);
+      expect(runSubagentEndedHookMock).toHaveBeenCalledTimes(1);
+    });
     expect(runSubagentEndedHookMock).toHaveBeenCalledWith(
       expect.objectContaining({
         runId: "run-new",
@@ -196,67 +198,83 @@ describe("subagent registry steer restarts", () => {
 
   it("defers subagent_ended hook for completion-mode runs until announce delivery resolves", async () => {
     await withPendingAgentWait(async () => {
-      const resolveAnnounce = createDeferredAnnounceResolver();
-      registerCompletionModeRun(
-        "run-completion-delayed",
-        "agent:main:subagent:completion-delayed",
-        "completion-mode task",
-      );
+      vi.useFakeTimers();
+      try {
+        const resolveAnnounce = createDeferredAnnounceResolver();
+        registerCompletionModeRun(
+          "run-completion-delayed",
+          "agent:main:subagent:completion-delayed",
+          "completion-mode task",
+        );
 
-      lifecycleHandler?.({
-        stream: "lifecycle",
-        runId: "run-completion-delayed",
-        data: { phase: "end" },
-      });
-
-      await flushAnnounce();
-      expect(runSubagentEndedHookMock).not.toHaveBeenCalled();
-
-      resolveAnnounce(true);
-      await flushAnnounce();
-
-      expect(runSubagentEndedHookMock).toHaveBeenCalledTimes(1);
-      expect(runSubagentEndedHookMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          targetSessionKey: "agent:main:subagent:completion-delayed",
-          reason: "subagent-complete",
-          sendFarewell: true,
-        }),
-        expect.objectContaining({
+        lifecycleHandler?.({
+          stream: "lifecycle",
           runId: "run-completion-delayed",
-          requesterSessionKey: "agent:main:main",
-        }),
-      );
+          data: { phase: "end" },
+        });
+
+        await vi.advanceTimersByTimeAsync(30_001);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(announceSpy).toHaveBeenCalledTimes(1);
+        expect(runSubagentEndedHookMock).not.toHaveBeenCalled();
+
+        resolveAnnounce(true);
+        await vi.advanceTimersByTimeAsync(0);
+        await flushAnnounce();
+
+        expect(runSubagentEndedHookMock).toHaveBeenCalledTimes(1);
+        expect(runSubagentEndedHookMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            targetSessionKey: "agent:main:subagent:completion-delayed",
+            reason: "subagent-complete",
+            sendFarewell: true,
+          }),
+          expect.objectContaining({
+            runId: "run-completion-delayed",
+            requesterSessionKey: "agent:main:main",
+          }),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
   it("does not emit subagent_ended on completion for persistent session-mode runs", async () => {
     await withPendingAgentWait(async () => {
-      const resolveAnnounce = createDeferredAnnounceResolver();
-      registerCompletionModeRun(
-        "run-persistent-session",
-        "agent:main:subagent:persistent-session",
-        "persistent session task",
-        { spawnMode: "session" },
-      );
+      vi.useFakeTimers();
+      try {
+        const resolveAnnounce = createDeferredAnnounceResolver();
+        registerCompletionModeRun(
+          "run-persistent-session",
+          "agent:main:subagent:persistent-session",
+          "persistent session task",
+          { spawnMode: "session" },
+        );
 
-      lifecycleHandler?.({
-        stream: "lifecycle",
-        runId: "run-persistent-session",
-        data: { phase: "end" },
-      });
+        lifecycleHandler?.({
+          stream: "lifecycle",
+          runId: "run-persistent-session",
+          data: { phase: "end" },
+        });
 
-      await flushAnnounce();
-      expect(runSubagentEndedHookMock).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(30_001);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(announceSpy).toHaveBeenCalledTimes(1);
+        expect(runSubagentEndedHookMock).not.toHaveBeenCalled();
 
-      resolveAnnounce(true);
-      await flushAnnounce();
+        resolveAnnounce(true);
+        await vi.advanceTimersByTimeAsync(0);
+        await flushAnnounce();
 
-      expect(runSubagentEndedHookMock).not.toHaveBeenCalled();
-      const run = mod.listSubagentRunsForRequester("agent:main:main")[0];
-      expect(run?.runId).toBe("run-persistent-session");
-      expect(run?.cleanupCompletedAt).toBeTypeOf("number");
-      expect(run?.endedHookEmittedAt).toBeUndefined();
+        expect(runSubagentEndedHookMock).not.toHaveBeenCalled();
+        const run = mod.listSubagentRunsForRequester("agent:main:main")[0];
+        expect(run?.runId).toBe("run-persistent-session");
+        expect(run?.cleanupCompletedAt).toBeTypeOf("number");
+        expect(run?.endedHookEmittedAt).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
@@ -485,23 +503,24 @@ describe("subagent registry steer restarts", () => {
           data: { phase: "end" },
         });
 
+        await vi.advanceTimersByTimeAsync(30_001);
         await vi.advanceTimersByTimeAsync(0);
         expect(announceSpy).toHaveBeenCalledTimes(1);
         expect(mod.listSubagentRunsForRequester("agent:main:main")[0]?.announceRetryCount).toBe(1);
 
-        await vi.advanceTimersByTimeAsync(999);
+        await vi.advanceTimersByTimeAsync(500);
         expect(announceSpy).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(500);
         expect(announceSpy).toHaveBeenCalledTimes(2);
         expect(mod.listSubagentRunsForRequester("agent:main:main")[0]?.announceRetryCount).toBe(2);
 
-        await vi.advanceTimersByTimeAsync(1_999);
+        await vi.advanceTimersByTimeAsync(1_500);
         expect(announceSpy).toHaveBeenCalledTimes(2);
-        await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(500);
         expect(announceSpy).toHaveBeenCalledTimes(3);
         expect(mod.listSubagentRunsForRequester("agent:main:main")[0]?.announceRetryCount).toBe(3);
 
-        await vi.advanceTimersByTimeAsync(4_001);
+        await vi.advanceTimersByTimeAsync(4_000);
         expect(announceSpy).toHaveBeenCalledTimes(3);
         expect(
           mod.listSubagentRunsForRequester("agent:main:main")[0]?.cleanupCompletedAt,
@@ -513,46 +532,55 @@ describe("subagent registry steer restarts", () => {
   });
 
   it("emits subagent_ended when completion cleanup expires with active descendants", async () => {
-    announceSpy.mockResolvedValue(false);
+    await withPendingAgentWait(async () => {
+      vi.useFakeTimers();
+      try {
+        announceSpy.mockResolvedValue(false);
 
-    mod.registerSubagentRun({
-      runId: "run-parent-expiry",
-      childSessionKey: "agent:main:subagent:parent-expiry",
-      requesterSessionKey: "agent:main:main",
-      requesterDisplayKey: "main",
-      task: "parent completion expiry",
-      cleanup: "keep",
-      expectsCompletionMessage: true,
-    });
-    mod.registerSubagentRun({
-      runId: "run-child-active",
-      childSessionKey: "agent:main:subagent:parent-expiry:subagent:child-active",
-      requesterSessionKey: "agent:main:subagent:parent-expiry",
-      requesterDisplayKey: "parent-expiry",
-      task: "child still running",
-      cleanup: "keep",
-    });
+        mod.registerSubagentRun({
+          runId: "run-parent-expiry",
+          childSessionKey: "agent:main:subagent:parent-expiry",
+          requesterSessionKey: "agent:main:main",
+          requesterDisplayKey: "main",
+          task: "parent completion expiry",
+          cleanup: "keep",
+          expectsCompletionMessage: true,
+        });
+        mod.registerSubagentRun({
+          runId: "run-child-active",
+          childSessionKey: "agent:main:subagent:parent-expiry:subagent:child-active",
+          requesterSessionKey: "agent:main:subagent:parent-expiry",
+          requesterDisplayKey: "parent-expiry",
+          task: "child still running",
+          cleanup: "keep",
+        });
 
-    lifecycleHandler?.({
-      stream: "lifecycle",
-      runId: "run-parent-expiry",
-      data: {
-        phase: "end",
-        startedAt: Date.now() - 7 * 60_000,
-        endedAt: Date.now() - 6 * 60_000,
-      },
-    });
+        lifecycleHandler?.({
+          stream: "lifecycle",
+          runId: "run-parent-expiry",
+          data: {
+            phase: "end",
+            startedAt: Date.now() - 7 * 60_000,
+            endedAt: Date.now() - 6 * 60_000,
+          },
+        });
 
-    await flushAnnounce();
+        await vi.advanceTimersByTimeAsync(30_001);
+        await vi.advanceTimersByTimeAsync(0);
+        await flushAnnounce();
 
-    const parentHookCall = runSubagentEndedHookMock.mock.calls.find((call) => {
-      const event = call[0] as { runId?: string; reason?: string };
-      return event.runId === "run-parent-expiry" && event.reason === "subagent-complete";
+        const parentHookCall = runSubagentEndedHookMock.mock.calls.find((call) => {
+          const event = call[0] as { runId?: string; reason?: string };
+          return event.runId === "run-parent-expiry" && event.reason === "subagent-complete";
+        });
+        expect(parentHookCall).toBeDefined();
+        const parent = mod
+          .listSubagentRunsForRequester("agent:main:main")
+          .find((entry) => entry.runId === "run-parent-expiry");
+        expect(parent?.cleanupCompletedAt).toBeTypeOf("number");
+      } finally {
+        vi.useRealTimers();
+      }
     });
-    expect(parentHookCall).toBeDefined();
-    const parent = mod
-      .listSubagentRunsForRequester("agent:main:main")
-      .find((entry) => entry.runId === "run-parent-expiry");
-    expect(parent?.cleanupCompletedAt).toBeTypeOf("number");
   });
 });
