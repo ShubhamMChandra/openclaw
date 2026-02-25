@@ -206,6 +206,7 @@
   - launchd PATH is minimal; ensure the app’s launch agent PATH includes standard system paths plus your pnpm bin (typically `$HOME/Library/pnpm`) so `pnpm`/`openclaw` binaries resolve when invoked via `openclaw-mac`.
 - For manual `openclaw message send` messages that include `!`, use the heredoc pattern noted below to avoid the Bash tool’s escaping.
 - Release guardrails: do not change version numbers without operator’s explicit consent; always ask permission before running any npm publish/release step.
+- Be vewy vewy careful — we’re hunting rabbits. Double-check destructive operations, confirm before large refactors, and tread lightly around production config and live systems.
 
 ## NPM + 1Password (publish/verify)
 
